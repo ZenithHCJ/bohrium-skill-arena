@@ -1,0 +1,14 @@
+# Intermediate evidence schema (not the final case contract)
+
+`corpus.json`: `{"sources":[{"source_id":"paper-A","sha256":"actual file digest","metadata":{"title":"as supplied","doi":null},"blocks":[{"paragraph_id":"sec2-p3","section":"Methods","text":"Exact original text.","locator_kind":"original_jats_paragraph"}]}]}`.
+Source IDs must be unique and blocks unique within a source. `page` is optional and only an actual physical PDF page may populate it. Retain metadata separately per paper. Preserve original manifests, versions and licensing information; missing DOI/author/year stays missing. Quotation matching cannot validate a miscopied corpus, so inspect the corpus against the actual input first.
+
+An evidence reference is `{"source_id":"paper-A","paragraph_id":"sec2-p3","quote":"Exact original text."}`. Use the shortest sufficient excerpt without dropping a qualification. Add actual page/bbox only when supplied or extracted from an actual PDF. Quote presence is a structural check; the Agent must verify entailment, direction, scope, conditions and attribution.
+
+A claim record has `id`, `text`, `status` (`supported`, `inference`, `conflict`, `not_reported`, `unreadable`, `not_applicable`) and `evidence` (list of references). Supported, inferred and conflicting claims require evidence. For inference explain the reasoning; for conflict retain both sides; for absent information explain which source scope was searched. IDs are stable within a run, never recycled to mean different claims.
+
+For UTF-8 plain text only, `python scripts/evidence.py index-text paper.txt --source-id paper-A --out corpus.json` splits blank-line paragraphs into explicitly generated locators; this is not an official JATS adapter. For structured material map original fields directly. `python scripts/evidence.py audit corpus.json records.json --out evidence-audit.json` accepts a list or an object with `records`, and returns exit 1 for structural defects. It cannot certify scientific truth.
+
+`notes.json` has `records`. Each record adds `source_id`, `section` (exact source section name) and `category` (`question`, `data`, `method`, `findings`, `limitations`) to the common claim fields. Each paper needs all five card categories, using explicit absent/not-applicable records where justified. Entries remain in their source chapters; the paper card can link to them across chapters.
+
+Illustrative input: a source Methods paragraph states “We tested 24 samples at 300 K.” A method note could say “24 samples were tested at 300 K” with that exact quote and its original locator. A limitation not mentioned in the source must be an absent-information entry or labelled inference, not an attributed author statement. Output is `notes-output/notes.md` plus `audit.json`; final case JSON remains separate.

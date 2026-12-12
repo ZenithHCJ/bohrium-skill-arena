@@ -24,7 +24,7 @@ Supported spec fields: kind (bar/line/scatter), x/y column names, series column 
 
 For data or spec edits, use a new output directory. Re-running into an existing directory can leave old unrelated files; do not treat them as verified exports. Unexpected schema errors stop execution; inspect the original values rather than coercing invalid inputs to zero.
 
-Helper limitations: symmetric errors only; no statistical inference, regression, confidence interval construction, CMYK conversion, boxplot aggregation, heatmap or multi-panel helper. Arbitrary existing figures require a preservation-aware edit. Automated checks do not assess scientific interpretation, all forms of overlap or final journal acceptability.
+Single-chart helper limitations: symmetric errors only; no statistical inference, regression, confidence interval construction, CMYK conversion, boxplot aggregation, heatmap or multi-panel support in chart.py. See panels.md for grids and asymmetric intervals. Arbitrary existing figures require a preservation-aware edit. Automated checks do not assess scientific interpretation, all forms of overlap or final journal acceptability.
 
 ## Direct CSV and controlled revision
 

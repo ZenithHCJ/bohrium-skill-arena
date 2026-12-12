@@ -1,6 +1,6 @@
 ---
 name: source-value-chart
-description: Create or revise scientific charts from tables or measurements, trace marks to source rows, check legends and supplied errors, and export editable SVG plus PNG/PDF. Use for 科研数据图表生成与编辑、按原始表格作图、保留数值改配色、修复坐标轴标签重叠. Excludes standalone statistical inference and conceptual diagrams without data.
+description: Create or revise scientific charts and multi-panel figures from tables or measurements, trace marks to source rows, check legends and supplied errors, and export editable SVG plus PNG/PDF. Use for 科研数据图表生成与编辑、按原始表格作图、保留数值改配色、修复坐标轴标签重叠. Excludes standalone statistical inference and conceptual diagrams without data.
 ---
 
 # Source-value chart
@@ -13,7 +13,7 @@ Read /input/case.json, task.md and environment/resources.yaml. Follow the actual
 
 Identify the requested chart type, data fields, units, error semantics, scientific names, series order, panel layout, dimensions, resolution, color space and editable format. Locate the authoritative data; do not reconstruct exact values from a raster if source values exist. If digitization is unavoidable, explicitly record its uncertainty and never present estimates as exact observations.
 
-For creation from source values, the helper supports bar, line and scatter charts with symmetric supplied errors. For boxplots, heatmaps, asymmetric intervals, panels or domain-specific charts, use an appropriate installed plotting library and retain the same provenance and verification contracts. Do not force the case into a supported helper type. For schematic-only components, preserve source-grounded entities and directions separately from numeric plot panels.
+For creation from source values, the helper supports bar, line and scatter charts with symmetric supplied errors. For wide tables, multi-panel grids or asymmetric endpoints, use scripts/panels.py with the schema in [references/panels.md](references/panels.md). For boxplots, heatmaps or domain-specific charts, use an appropriate installed plotting library and retain the same provenance and verification contracts. Do not force the case into a supported helper type. For schematic-only components, preserve source-grounded entities and directions separately from numeric plot panels.
 
 ## Build from actual data
 
@@ -33,11 +33,11 @@ For a previous helper output, write a style patch such as `{"colors":["#26547C",
 
 Save the original source, its hash and the original plotting spec. For style-only changes, modify only requested spec keys; compare normalized data hashes before/after and check series membership, coordinates, error magnitudes and units remain equal. Record exact old/new properties, not just changed element IDs. Regenerate into a new version directory and visually compare.
 
-For an existing editable SVG or plotting script, retain its IDs/layers/annotations and modify the requested properties in place on a copy; do not rebuild it with this helper if doing so discards original features. For a requested data correction, record the authorized source cell and old/new value, update provenance and check every unaffected value. Never compensate for clipped labels by changing axis scales or scientific data.
+For a local SVG paint or width change use scripts/edit_svg.py as described in references/panels.md. Check the rendered scope and regenerate companion formats. For an existing editable SVG or plotting script, retain its IDs/layers/annotations and modify the requested properties in place on a copy; do not rebuild it with this helper if doing so discards original features. For a requested data correction, record the authorized source cell and old/new value, update provenance and check every unaffected value. Never compensate for clipped labels by changing axis scales or scientific data.
 
 ## Verify and deliver
 
-Inspect the layout record in provenance.json. For crowded categories omit rotation to let the helper try alternative angles. If an explicit format fails, increase the permitted canvas or wrap approved labels without changing the units. Render in a fresh directory and check process success first. Earlier files in a reused directory may be stale. Always inspect the target formats independently because font metrics vary.
+Compare final formats with scripts/compare_exports.py and the independent SVG rendering procedure in references/panels.md. For single charts inspect the layout record in provenance.json. For crowded categories omit rotation to let the helper try alternative angles. If an explicit format fails, increase the permitted canvas or wrap approved labels without changing the units. Render in a fresh directory and check process success first. Earlier files in a reused directory may be stale. Always inspect the target formats independently because font metrics vary.
 
 1. Independently compare source data with plotted values, series mapping, axis units/scales, error meanings and any sample sizes/significance annotations. Preserve scientific entity spelling and species formatting.
 2. Parse SVG and verify visible text remains text, with expected element IDs and labels. Reopen PNG and PDF using actual decoders; inspect their previews, not merely file existence or signatures. Check missing glyphs, clipping, legend overlap, reduction readability, error-bar endpoints and panel alignment. Missing-glyph warnings block delivery; select an installed font covering the requested text, or supply an authorized font file.

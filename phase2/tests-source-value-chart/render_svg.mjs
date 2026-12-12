@@ -1,0 +1,10 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+const [wasmDir,fontDir,folder,width]=process.argv.slice(2);
+const {Resvg,initWasm}=await import(pathToFileURL(path.resolve(wasmDir,'index.mjs')));
+await initWasm(await fs.readFile(path.join(wasmDir,'index_bg.wasm')));
+const fonts=await Promise.all(['DejaVuSans.ttf','DejaVuSans-Bold.ttf'].map(f=>fs.readFile(path.join(fontDir,f))));
+const svg=await fs.readFile(path.join(folder,'figure.svg'));
+const result=new Resvg(svg,{font:{fontBuffers:fonts,defaultFontFamily:'DejaVu Sans'},fitTo:{mode:'width',value:Number(width)}}).render();
+await fs.writeFile(path.join(folder,'svg-preview.png'),result.asPng());

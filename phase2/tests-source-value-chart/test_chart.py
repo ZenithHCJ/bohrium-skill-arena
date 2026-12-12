@@ -70,5 +70,34 @@ if Path('C:/Windows/Fonts/msyh.ttc').exists():
     check('CJK text','各组响应随时间的变化' in (here/'cn/figure.svg').read_text(encoding='utf8'))
 check('point styles distinct',len({e.get('id') for e in ET.parse(here/'line/figure.svg').iter() if e.get('id','').startswith('series-')})==2 and len({e.get('href') or e.get('{http://www.w3.org/1999/xlink}href') for g in ET.parse(here/'line/figure.svg').iter() if g.get('id','').startswith('series-') for e in g.iter('{http://www.w3.org/2000/svg}use')})==2)
 reject('unattached error caption',lambda:chart.prepare(d,{**s,'error':None}))
+# Adversarial fixtures exercise properties missed by metadata or text-only checks.
+dense=here/'dense.csv'
+dense.write_text('condition,value\n'+''.join(f'Condition {i:02d} (48 h),{i+1}\n' for i in range(8)),encoding='utf8')
+bars=dict(kind='bar',x='condition',y='value',xlabel='Condition',ylabel='Yield (%)',size_inches=[6.4,4.2],dpi=120)
+def fixture(name,source,settings):
+    return chart.build(source,dump(name+'.json',settings),here/name)
+for case,settings in [
+    ('white',dict(colors=['white','#0072b2'])),
+    ('zero_markers',dict(kind='scatter',marker_size=0)),
+    ('overflow',dict(title='Excessively long label '*14)),
+    ('zero_line_width',dict(series='group',line_width=0)),
+    ('negative_markers',dict(kind='scatter',marker_size=-1))]:
+    reject(case,lambda:fixture(case,csv,{**s,**settings}))
+reject('explicit horizontal collision',lambda:fixture('flat',dense,dict(bars,rotation=0)))
+r=fixture('dense_auto',dense,bars)
+check('automatic repair',r['layout']['rotation']!=0)
+check('eight categories preserved',len(r['mapping'])==8 and all(f'Condition {i:02d} (48 h)' in (here/'dense_auto/figure.svg').read_text(encoding='utf8') for i in range(8)))
+reject('scatter linewidth has no effect',lambda:chart.restyle(here/'scatter',dump('ignored.json',{'line_width':3}),here/'unused'))
+import os,subprocess
+env=dict(os.environ,PYTHONPATH=os.pathsep.join([str(root/'.local/chart-deps'),os.environ.get('PYTHONPATH','')]))
+def cli(script,*args):
+    return subprocess.run([sys.executable,str(script),*map(str,args)],cwd=here,env=env,capture_output=True)
+result=cli(chart.__file__,csv,here/'line.json',here/'cli')
+check('standalone CLI',result.returncode==0 and (here/'cli/figure.pdf').is_file())
+rerun=cli(here/'cli/chart.py',here/'cli/example.csv',here/'cli/spec.json',here/'reproduced')
+check('rebuild from delivered files',rerun.returncode==0 and (here/'cli/figure.png').read_bytes()==(here/'reproduced/figure.png').read_bytes())
+check('layout uses requested DPI',r['layout']['canvas_px']==list(Image.open(here/'dense_auto/figure.png').size))
+import matplotlib.pyplot as plt
+check('failed renders close figures',not plt.get_fignums())
 print(len(checks),'passed')
 dump('results.json',dict(passed=len(checks),checks=checks,scope='Synthetic local fixtures only'))

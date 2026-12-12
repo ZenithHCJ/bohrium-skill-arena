@@ -1,6 +1,6 @@
 ---
 name: source-value-chart
-description: Generate and precisely revise scientific data charts with source-row provenance, verified values and legends, editable SVG text, reproducible plotting sources, and real PNG/PDF exports. Use for 科研数据图表生成与编辑, chart formatting, source-value checks and journal figure preparation.
+description: Create or revise scientific charts from tables or measurements, trace marks to source rows, check legends and supplied errors, and export editable SVG plus PNG/PDF. Use for 科研数据图表生成与编辑、按原始表格作图、保留数值改配色、修复坐标轴标签重叠. Excludes standalone statistical inference and conceptual diagrams without data.
 ---
 
 # Source-value chart
@@ -36,6 +36,8 @@ Save the original source, its hash and the original plotting spec. For style-onl
 For an existing editable SVG or plotting script, retain its IDs/layers/annotations and modify the requested properties in place on a copy; do not rebuild it with this helper if doing so discards original features. For a requested data correction, record the authorized source cell and old/new value, update provenance and check every unaffected value. Never compensate for clipped labels by changing axis scales or scientific data.
 
 ## Verify and deliver
+
+Inspect the layout record in provenance.json. For crowded categories omit rotation to let the helper try alternative angles. If an explicit format fails, increase the permitted canvas or wrap approved labels without changing the units. Render in a fresh directory and check process success first. Earlier files in a reused directory may be stale. Always inspect the target formats independently because font metrics vary.
 
 1. Independently compare source data with plotted values, series mapping, axis units/scales, error meanings and any sample sizes/significance annotations. Preserve scientific entity spelling and species formatting.
 2. Parse SVG and verify visible text remains text, with expected element IDs and labels. Reopen PNG and PDF using actual decoders; inspect their previews, not merely file existence or signatures. Check missing glyphs, clipping, legend overlap, reduction readability, error-bar endpoints and panel alignment. Missing-glyph warnings block delivery; select an installed font covering the requested text, or supply an authorized font file.

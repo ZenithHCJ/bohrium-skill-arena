@@ -51,6 +51,8 @@ def restyle(previous, patch_file, out):
         raise ValueError('Style edits cannot change fields, units, scales or observations')
     if spec['kind']=='bar' and {'marker_size','line_width'} & patch.keys():
         raise ValueError('Bar charts do not use marker size or line width')
+    if spec['kind']=='scatter' and 'line_width' in patch:
+        raise ValueError('Scatter markers have no connecting line')
     if spec['kind']!='bar' and 'rotation' in patch:
         raise ValueError('Rotation is only supported for bar categories')
     if 'font' in patch and spec.get('font_file'):
@@ -128,6 +130,46 @@ def prepare(data, spec):
             raise ValueError('Limits clip data or error bars')
     return groups, mapped
 
+def inspect_layout(fig, ax, legend, spec):
+    """Measure rendered text in display coordinates, preserving explicit angles."""
+    from matplotlib.transforms import Bbox
+    auto = spec['kind'] == 'bar' and 'rotation' not in spec
+    rotations = [0, 30, 45, 60, 90] if auto else [spec.get('rotation', 0)]
+    for angle in rotations:
+        if auto:
+            ax.tick_params(axis='x', labelrotation=angle)
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        bounds = fig.bbox.padded(0.5)
+        ticks = []
+        for axis in (ax.xaxis,ax.yaxis):
+            lo,hi = sorted(axis.get_view_interval())
+            ticks.extend(t.label1 for t in axis.get_major_ticks()+axis.get_minor_ticks()
+                         if lo <= t.get_loc() <= hi)
+        labels = [t for t in [*ticks,ax.xaxis.label,ax.yaxis.label,ax.title,
+                  ax.xaxis.offsetText,ax.yaxis.offsetText,legend.get_title(),
+                  *legend.get_texts(),*fig.texts] if t.get_visible() and t.get_text().strip()]
+        boxes = [t.get_window_extent(renderer) for t in labels]
+        outside = any(not bounds.contains(*corner) for box in boxes for corner in box.get_points())
+        if outside:
+            problem = 'Text extends outside the canvas'
+            continue
+        if ax.bbox.height < 0.25*fig.bbox.height or ax.bbox.width < 0.25*fig.bbox.width:
+            problem = 'Insufficient plotting area'
+            continue
+        if any(min(inter.width,inter.height)>0.5
+               for i,a in enumerate(boxes) for b in boxes[i+1:]
+               if (inter:=Bbox.intersection(a,b)) is not None):
+            problem = 'Overlapping text'
+            continue
+        if ax.bbox.overlaps(legend.get_window_extent(renderer)):
+            problem = 'Legend covers plotting area'
+            continue
+        return dict(rotation=angle, checked_labels=len(labels), renderer='Agg',
+                    canvas_px=[int(fig.bbox.width),int(fig.bbox.height)])
+    raise ValueError(problem + ': increase size_inches, shorten approved labels or adjust font/rotation')
+
+
 def build(data_path, spec_path, out):
     import warnings
     import matplotlib
@@ -137,6 +179,10 @@ def build(data_path, spec_path, out):
     spec = json.loads(Path(spec_path).read_text(encoding='utf-8-sig'))
     data = source_rows(data_path, spec)
     groups, mapping = prepare(data, spec)
+    for key in ('marker_size','line_width','font_size'):
+        v = spec.get(key,1)
+        if isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) or v<=0:
+            raise ValueError(f'{key} must be positive and finite')
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     font = spec.get('font', 'DejaVu Sans')
@@ -144,82 +190,89 @@ def build(data_path, spec_path, out):
         font_manager.fontManager.addfont(spec['font_file'])
         font = font_manager.FontProperties(fname=spec['font_file']).get_name()
     font_manager.findfont(font_manager.FontProperties(family=font), fallback_to_default=False)
-    plt.rcParams.update({'svg.fonttype': 'none', 'pdf.fonttype': 42, 'font.family': font,
+    plt.rcParams.update({'figure.facecolor':'white','axes.facecolor':'white','svg.fonttype': 'none', 'pdf.fonttype': 42, 'font.family': font,
                          'font.size': spec.get('font_size', 10), 'axes.spines.top': False,
                          'axes.spines.right': False, 'svg.hashsalt': 'source-value-chart'})
     fig, ax = plt.subplots(figsize=spec.get('size_inches', [6.4, 4.2]), layout='constrained')
-    categories = list(dict.fromkeys(m['x'] for m in mapping)) if spec['kind']=='bar' else []
-    palette = spec.get('colors', ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9'])
-    if not isinstance(palette,list) or len(palette) < len(groups):
-        raise ValueError('Insufficient distinct series colors; supply an explicit palette')
-    from matplotlib.colors import to_rgba, to_hex
-    rgba = [to_rgba(c) for c in palette[:len(groups)]]
-    if len({to_hex(c) for c in rgba}) != len(groups) or any(c[3] != 1 for c in rgba):
-        raise ValueError('Use distinct opaque series colors')
-    if spec.get('order','source') not in ('source','x'):
-        raise ValueError('Choose source or x order')
-    checks = []
-    for j, (series, items) in enumerate(groups.items()):
-        color = palette[j]
-        if spec['kind'] == 'line' and spec.get('order') == 'x':
-            items = sorted(items, key=lambda m:m['x'])
-        xs = [m['x'] for m in items]
-        ys = [m['y'] for m in items]
-        errors = [m['error'] for m in items] if spec.get('error') else None
-        if spec['kind'] == 'bar':
-            width = .8/len(groups)
-            positions = [categories.index(x)-.4+width/2+j*width for x in xs]
-            bars = ax.bar(positions, ys, width, yerr=errors, capsize=3, label=series, color=color)
-            error_artist = bars.errorbar
-            for item, bar in zip(items, bars):
-                item['element_id'] = 'data-row-'+str(item['source_index'])
-                bar.set_gid(item['element_id'])
-                assert math.isclose(bar.get_height(), item['y'], rel_tol=1e-12, abs_tol=1e-12)
-                checks.append({'row_id':item['row_id'], 'artist_value':float(bar.get_height())})
-            ax.set_xticks(range(len(categories)), categories, rotation=spec.get('rotation', 0))
-        else:
-            line, = ax.plot(xs, ys, marker=('o','s','^','D','v','P')[j%6], markerfacecolor='none' if j%2 else color, markeredgewidth=1.35, linewidth=spec.get('line_width',1.8), markersize=spec.get('marker_size',5), linestyle='-' if spec['kind']=='line' else 'None', color=color, label=series)
-            line.set_gid('series-'+str(j))
-            for k, item in enumerate(items):
-                item['element_id'] = 'series-'+str(j)
-                item['point_index'] = k
-                assert float(line.get_ydata()[k]) == item['y'] and float(line.get_xdata()[k]) == item['x']
-                checks.append({'row_id':item['row_id'], 'artist_value':float(line.get_ydata()[k])})
+    try:
+        categories = list(dict.fromkeys(m['x'] for m in mapping)) if spec['kind']=='bar' else []
+        palette = spec.get('colors', ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9'])
+        if not isinstance(palette,list) or len(palette) < len(groups):
+            raise ValueError('Insufficient distinct series colors; supply an explicit palette')
+        from matplotlib.colors import to_rgba, to_hex
+        rgba = [to_rgba(c) for c in palette[:len(groups)]]
+        if len({to_hex(c) for c in rgba}) != len(groups) or any(c[3] != 1 for c in rgba):
+            raise ValueError('Use distinct opaque series colors')
+        if not spec.get('transparent',False) and any(to_hex(c)=='#ffffff' for c in rgba):
+            raise ValueError('White series invisible on white canvas')
+        if spec.get('order','source') not in ('source','x'):
+            raise ValueError('Choose source or x order')
+        checks = []
+        for j, (series, items) in enumerate(groups.items()):
+            color = palette[j]
+            if spec['kind'] == 'line' and spec.get('order') == 'x':
+                items = sorted(items, key=lambda m:m['x'])
+            xs = [m['x'] for m in items]
+            ys = [m['y'] for m in items]
+            errors = [m['error'] for m in items] if spec.get('error') else None
+            if spec['kind'] == 'bar':
+                width = .8/len(groups)
+                positions = [categories.index(x)-.4+width/2+j*width for x in xs]
+                bars = ax.bar(positions, ys, width, yerr=errors, capsize=3, label=series, color=color)
+                error_artist = bars.errorbar
+                for item, bar in zip(items, bars):
+                    item['element_id'] = 'data-row-'+str(item['source_index'])
+                    bar.set_gid(item['element_id'])
+                    if not math.isclose(bar.get_height(), item['y'], rel_tol=1e-12, abs_tol=1e-12):
+                        raise ValueError('Bar height differs from input')
+                    checks.append({'row_id':item['row_id'], 'artist_value':float(bar.get_height())})
+                ax.set_xticks(range(len(categories)), categories, rotation=spec.get('rotation', 0))
+            else:
+                line, = ax.plot(xs, ys, marker=('o','s','^','D','v','P')[j%6], markerfacecolor='none' if j%2 else color, markeredgewidth=1.35, linewidth=spec.get('line_width',1.8), markersize=spec.get('marker_size',5), linestyle='-' if spec['kind']=='line' else 'None', color=color, label=series)
+                line.set_gid('series-'+str(j))
+                for k, item in enumerate(items):
+                    item['element_id'] = 'series-'+str(j)
+                    item['point_index'] = k
+                    if float(line.get_ydata()[k]) != item['y'] or float(line.get_xdata()[k]) != item['x']:
+                        raise ValueError('Point coordinates differ from input')
+                    checks.append({'row_id':item['row_id'], 'artist_value':float(line.get_ydata()[k])})
+                if errors is not None:
+                    error_artist = ax.errorbar(xs, ys, yerr=errors, fmt='none', ecolor=color, capsize=3)
             if errors is not None:
-                error_artist = ax.errorbar(xs, ys, yerr=errors, fmt='none', ecolor=color, capsize=3)
-        if errors is not None:
-            stems = error_artist.lines[2][0]
-            stems.set_gid(f'errors-{j}')
-            coords = positions if spec['kind']=='bar' else xs
-            for k,(item,segment) in enumerate(zip(items,stems.get_segments(),strict=True)):
-                bounds = [item['y']-item['error'],item['y']+item['error']]
-                if any(not math.isclose(x,coords[k]) or not math.isclose(y,bound)
-                       for (x,y),bound in zip(segment,bounds,strict=True)):
-                    raise ValueError('Error-bar coordinates differ from source')
-                item.update(error_id=f'errors-{j}',error_index=k,error_bounds=bounds)
-    ax.set(xlabel=spec['xlabel'], ylabel=spec['ylabel'], title=spec.get('title',''), yscale=spec.get('yscale','linear'))
-    if 'ylim' in spec:
-        ax.set_ylim(spec['ylim'])
-    legend = ax.legend(title=spec.get('legend_title'),frameon=False,loc='upper left',bbox_to_anchor=(1,1))
-    labels = [t.get_text() for t in legend.get_texts()]
-    if labels != list(groups):
-        raise ValueError('Missing or reordered legend series')
-    for handle,expected in zip(legend.legend_handles,rgba,strict=True):
-        actual = handle.get_facecolor() if spec['kind']=='bar' else handle.get_color()
-        if to_rgba(actual) != expected:
-            raise ValueError('Incorrect legend color')
-    if spec.get('error_meaning'):
-        fig.supxlabel('Error bars: '+spec['error_meaning'], fontsize=9)
-    dpi = spec.get('dpi', 300)
-    if not isinstance(dpi, int) or dpi < 72 or dpi > 1200:
-        raise ValueError('DPI outside supported range')
-    with warnings.catch_warnings():
-        warnings.filterwarnings('error', message='constrained_layout not applied.*')
-        warnings.filterwarnings('error', message='Glyph .* missing from font.*')
-        fig.canvas.draw()
-        for fmt in ('svg','png','pdf'):
-            fig.savefig(out/('figure.'+fmt), dpi=dpi, transparent=spec.get('transparent',False))
-    plt.close(fig)
+                stems = error_artist.lines[2][0]
+                stems.set_gid(f'errors-{j}')
+                coords = positions if spec['kind']=='bar' else xs
+                for k,(item,segment) in enumerate(zip(items,stems.get_segments(),strict=True)):
+                    bounds = [item['y']-item['error'],item['y']+item['error']]
+                    if any(not math.isclose(x,coords[k]) or not math.isclose(y,bound)
+                           for (x,y),bound in zip(segment,bounds,strict=True)):
+                        raise ValueError('Error-bar coordinates differ from source')
+                    item.update(error_id=f'errors-{j}',error_index=k,error_bounds=bounds)
+        ax.set(xlabel=spec['xlabel'], ylabel=spec['ylabel'], title=spec.get('title',''), yscale=spec.get('yscale','linear'))
+        if 'ylim' in spec:
+            ax.set_ylim(spec['ylim'])
+        legend = ax.legend(title=spec.get('legend_title'),frameon=False,loc='upper left',bbox_to_anchor=(1,1))
+        labels = [t.get_text() for t in legend.get_texts()]
+        if labels != list(groups):
+            raise ValueError('Missing or reordered legend series')
+        for handle,expected in zip(legend.legend_handles,rgba,strict=True):
+            actual = handle.get_facecolor() if spec['kind']=='bar' else handle.get_color()
+            if to_rgba(actual) != expected:
+                raise ValueError('Incorrect legend color')
+        if spec.get('error_meaning'):
+            fig.supxlabel('Error bars: '+spec['error_meaning'], fontsize=9)
+        dpi = spec.get('dpi', 300)
+        if not isinstance(dpi, int) or dpi < 72 or dpi > 1200:
+            raise ValueError('DPI outside supported range')
+        fig.set_dpi(dpi)
+        with warnings.catch_warnings():
+            warnings.filterwarnings('error', message='constrained_layout not applied.*')
+            warnings.filterwarnings('error', message='Glyph .* missing from font.*')
+            layout = inspect_layout(fig,ax,legend,spec)
+            for fmt in ('svg','png','pdf'):
+                fig.savefig(out/('figure.'+fmt), dpi=dpi, transparent=spec.get('transparent',False))
+    finally:
+        plt.close(fig)
     import xml.etree.ElementTree as ET
     svg = ET.parse(out/'figure.svg')
     ids = {e.get('id') for e in svg.iter()}
@@ -230,7 +283,7 @@ def build(data_path, spec_path, out):
     (out/input_name).write_bytes(Path(data_path).read_bytes())
     (out/'spec.json').write_bytes(Path(spec_path).read_bytes())
     (out/'chart.py').write_bytes(Path(__file__).read_bytes())
-    record={'input_file':input_name,'legend':dict(zip(labels,map(to_hex,rgba))),'data_sha256':sha(data_path),'spec_sha256':sha(spec_path),'matplotlib':matplotlib.__version__,
+    record={'layout':layout,'input_file':input_name,'legend':dict(zip(labels,map(to_hex,rgba))),'data_sha256':sha(data_path),'spec_sha256':sha(spec_path),'matplotlib':matplotlib.__version__,
             'font':font, 'dpi':dpi,'color_space':'RGB', 'mapping':mapping,'artist_checks':checks,
             'limits':['No significance or aggregation is inferred','Visual inspection still required','PDF embeds fonts; SVG retains text'],
             'exports':{f:sha(out/('figure.'+f)) for f in ('svg','png','pdf')}}

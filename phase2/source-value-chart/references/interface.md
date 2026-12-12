@@ -24,7 +24,7 @@ Supported spec fields: kind (bar/line/scatter), x/y column names, series column 
 
 For data or spec edits, use a new output directory. Re-running into an existing directory can leave old unrelated files; do not treat them as verified exports. Unexpected schema errors stop execution; inspect the original values rather than coercing invalid inputs to zero.
 
-Helper limitations: symmetric errors only; no statistical inference, regression, confidence interval construction, CMYK conversion, boxplot aggregation, heatmap or multi-panel helper. Arbitrary existing figures require a preservation-aware edit. Automated checks do not assess scientific interpretation, text overlap or final journal acceptability.
+Helper limitations: symmetric errors only; no statistical inference, regression, confidence interval construction, CMYK conversion, boxplot aggregation, heatmap or multi-panel helper. Arbitrary existing figures require a preservation-aware edit. Automated checks do not assess scientific interpretation, all forms of overlap or final journal acceptability.
 
 ## Direct CSV and controlled revision
 
@@ -35,4 +35,6 @@ Use a UTF-8 file with unique column names, one record per observation, explicit 
 
 For example, use the two rows above as CSV with header condition,value,sd and the same spec. A patch of {"colors":["#176B6A"],"dpi":450} changes the single series color and resolution. Check the v2 changes.json against the request, then compare the images at publication size. A null before value means the original spec relied on a default. Input data hashes and artist checks must remain equal. Rebuild from an authorized new data source for scientific corrections.
 
-Style keys are colors (distinct opaque colors in series encounter order), font, font_size, size_inches, dpi, transparent, rotation (bars), line_width and marker_size (point charts). A custom font_file must be available at the declared path on rerun. Prefer an installed family. For CJK probe the installed fonts first and verify the output visually. The helper checks error endpoints in data coordinates and legend colors against the artists, then parses exported SVG labels and IDs. These checks do not verify external CSV transcription or label overlap.
+Style keys are colors (distinct opaque colors in series encounter order), font, font_size, size_inches, dpi, transparent, rotation (bars), line_width (line charts) and marker_size (line/scatter). A custom font_file must be available at the declared path on rerun. Prefer an installed family. For CJK probe the installed fonts first and verify the output visually. The helper checks error endpoints in data coordinates and legend colors against the artists, then parses exported SVG labels and IDs. These checks do not verify external CSV transcription.
+
+The Agg preview at export DPI checks tick, axis, title, legend and caption text boxes for overlap and clipping. Bars try 0, 30, 45, 60 and 90 degrees when rotation is omitted. Explicit angles are respected. The bounding boxes are conservative for rotated text. A transparent figure needs a contrast check on the actual destination background. Verify SVG and PDF independently.

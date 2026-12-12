@@ -20,6 +20,9 @@ def source_rows(path, spec):
         names = reader.fieldnames or []
         if not names or len(names) != len(set(names)) or not all(names):
             raise ValueError('Missing or duplicate CSV headers')
+        for key in ('x','y','series','error'):
+            if spec.get(key) and spec[key] not in names:
+                raise ValueError(f"Missing column {spec[key]!r} for {key}. Check mapping against {names}")
         for index, raw in enumerate(reader, 1):
             if None in raw or None in raw.values():
                 raise ValueError(f'Ragged CSV record {index}')
@@ -28,7 +31,12 @@ def source_rows(path, spec):
                 if key not in spec or (key == 'x' and spec['kind'] == 'bar'):
                     continue
                 field = spec[key]
-                values[field] = float(raw[field])
+                try:
+                    values[field] = float(raw[field])
+                    if not math.isfinite(values[field]):
+                        raise ValueError
+                except ValueError as exc:
+                    raise ValueError(f"CSV record {index}, column {field!r}: expected a finite number. Check missing values and units") from exc
             rows.append({'id': str(index), 'source': f'{path.name} record {index}', 'values': values})
     return {'rows': rows}
 

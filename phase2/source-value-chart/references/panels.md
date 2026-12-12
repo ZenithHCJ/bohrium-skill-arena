@@ -33,3 +33,11 @@ Render figure.svg independently at the exact PNG dimensions with matching fonts,
     python scripts/compare_exports.py output svg-preview.png
 
 Requires Pillow, NumPy and PyMuPDF. It checks PNG density, PDF page count and embedded fonts, SVG labels against PDF text, and blurred RGB differences normalized by visible ink on a white background. A global difference above 0.20 or a populated tile above 0.55 flags visual review. These are local heuristics, not competition thresholds. Inspect line styles, units, missing marks and transparency manually. Some math or substituted fonts require separate review. If an independent renderer is unavailable, report the unverified format. Never use a copy of the target PNG as the SVG render.
+
+## Verify a panel export after generation
+
+The helper checks the final linear SVG against input.csv and spec.json using the recorded axes and limits. It checks marker centers, four bar corners, series fill and interval endpoints. Recheck a helper-generated export from the output directory with:
+
+    python -c "import panels; print(panels.verify_svg('.'))"
+
+This assumes the helper's SVG structure, untransformed Cartesian marks and trusted axis calibration. It cannot establish whether the source table was transcribed correctly. After external edits, preserve the original, review authorized differences and check any transformed or inherited properties visually. Regenerate from source for changes to data or scales.

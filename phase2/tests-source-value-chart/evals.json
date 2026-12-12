@@ -1,0 +1,44 @@
+{
+  "skill_name": "source-value-chart",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "从乱序的宽表制作折线和柱状双面板，按时间排序，保留不对称区间。",
+      "assertions": [
+        "All 32 observations map to original CSV records",
+        "Every interval endpoint matches the supplied values",
+        "SVG coordinates agree with source values after sorting"
+      ],
+      "expected_output": "All 32 observations map to original CSV records. Every interval endpoint matches the supplied values. SVG coordinates agree with source values after sorting"
+    },
+    {
+      "id": 2,
+      "prompt": "按原表生成带单位热力图，保留零和负数，不能截断颜色范围。",
+      "assertions": [
+        "Every cell is an editable vector mark",
+        "Negative numbers survive replay",
+        "An insufficient color range produces an explicit error"
+      ],
+      "expected_output": "Every cell is an editable vector mark. Negative numbers survive replay. An insufficient color range produces an explicit error"
+    },
+    {
+      "id": 3,
+      "prompt": "用已给定的五数摘要画箱线图，须线表示最小值与最大值。",
+      "assertions": [
+        "Medians equal reported medians",
+        "Whisker semantics are visible",
+        "Reversed quartiles are rejected"
+      ],
+      "expected_output": "Medians equal reported medians. Whisker semantics are visible. Reversed quartiles are rejected"
+    },
+    {
+      "id": 4,
+      "prompt": "我的 CSV 找不到时间列，帮我定位原因，不要修改数据。",
+      "assertions": [
+        "Message names the missing field and available columns",
+        "Original input remains unchanged"
+      ],
+      "expected_output": "Message names the missing field and available columns. Original input remains unchanged"
+    }
+  ]
+}

@@ -30,6 +30,78 @@ def number(raw):
     return value
 
 
+def verify_svg(folder):
+    """Read exported SVG geometry back against CSV, without trusting mapping values."""
+    folder = Path(folder)
+    report = json.loads((folder/"provenance.json").read_text(encoding="utf8"))
+    for name,key in [("input.csv","source_sha256"),("spec.json","spec_sha256")]:
+        require(digest(folder/name)==report[key], f"Changed {name}. Rebuild from the authorized source")
+    spec = json.loads((folder/"spec.json").read_text(encoding="utf-8-sig"))
+    with (folder/"input.csv").open(encoding="utf-8-sig",newline="") as stream:
+        rows=list(csv.DictReader(stream))
+    svg=ET.parse(folder/"figure.svg").getroot()
+    _,_,width,height=map(float,svg.get("viewBox").split())
+    nodes={}
+    for node in svg.iter():
+        if node.get("id"):
+            require(node.get("id") not in nodes,"Duplicate SVG ID")
+            nodes[node.get("id")]=node
+    checks=0
+    def path_xy(node):
+        d=node.get("d","").split()
+        require(not node.get("transform") and d[::3][:2]==["M","L"],"Unsupported SVG path")
+        return [(float(d[i+1]),float(d[i+2])) for i in range(0,len(d)-2,3)]
+    for panel,box,limits in zip(spec["panels"],report["axes"],report["limits"],strict=True):
+        pid=panel["id"]
+        left,bottom,w,h=box
+        (xmin,xmax),(ymin,ymax)=limits
+        def position(x,y):
+            return (width*(left+w*(x-xmin)/(xmax-xmin)),height*(1-bottom-h*(y-ymin)/(ymax-ymin)))
+        def near(actual,expected,where):
+            require(math.dist(actual,expected)<.001,f"SVG geometry mismatch at {where}")
+        indexed=list(enumerate(rows,1))
+        if panel.get("order")=="x":
+            indexed.sort(key=lambda pair:float(pair[1][panel["x"]]))
+        for j,series in enumerate(panel["series"]):
+            gid=f"mark-{pid}-{j}"
+            bars=panel["kind"]=="bar"
+            if not bars:
+                group=nodes[gid]
+                require(not group.get("transform"),"Transformed series requires review")
+                points=group.findall(".//{*}use")
+                require(len(points)==len(rows),f"Wrong marker count in {gid}")
+            if "low" in series:
+                stems=nodes["bounds-"+gid].findall("{*}path")
+                require(len(stems)==len(rows),f"Wrong interval count in {gid}")
+            for k,(record,row) in enumerate(indexed):
+                where=f"{pid}, record {record}, field {series['y']}"
+                y=float(row[series["y"]])
+                if bars:
+                    x=k+(j-(len(panel["series"])-1)/2)*.76/len(panel["series"])
+                    bar=nodes[f"{gid}-{k}"]
+                    require(not bar.get("transform"),"Transformed bar requires review")
+                    mark=bar.find("{*}path")
+                    corners=path_xy(mark)
+                    require(len(corners)==4,where)
+                    half=.38/len(panel["series"])
+                    for actual,(dx,value) in zip(corners,[(-half,0),(half,0),(half,y),(-half,y)]):
+                        near(actual,position(x+dx,value),where)
+                else:
+                    x=float(row[panel["x"]])
+                    mark=points[k]
+                    require(not mark.get("transform"),"Transformed marker requires review")
+                    near((float(mark.get("x")),float(mark.get("y"))),position(x,y),where)
+                color=to_hex(spec["palette"][series["name"]])
+                style=dict(v.strip().split(":",1) for v in mark.get("style","").split(";") if ":" in v)
+                fill=style.get("fill","#000000").strip().lower()
+                require(fill==color,f"Series paint mismatch at {where}")
+                if "low" in series:
+                    for actual,key in zip(path_xy(stems[k]),("low","high"),strict=True):
+                        near(actual,position(x,float(row[series[key]])),where)
+                checks+=1
+    return checks
+
+
 def render(source, spec_file, dest):
     source, spec_file, dest = map(Path, (source, spec_file, dest))
     spec = json.loads(spec_file.read_text(encoding="utf-8-sig"))
@@ -40,6 +112,19 @@ def render(source, spec_file, dest):
     require(rows and all(headers) and len(headers)==len(set(headers)), "Check CSV headers and rows")
     require(all(None not in r and None not in r.values() for r in rows), "Ragged CSV")
     panels = spec["panels"]
+    for p in panels:
+        fields=[p["x"]]+[s[k] for s in p["series"] for k in ("y","low","high") if k in s]
+        for field in fields:
+            require(field in headers, f"Panel {p['id']} missing column {field!r}. Check mapping against {headers}")
+            for i,row in enumerate(rows,1):
+                raw=row[field]
+                location=f"Panel {p['id']}, record {i}, column {field!r}"
+                require(raw.strip(),location+": empty value. Check the source or declare missingness")
+                if field!=p["x"] or p["kind"]!="bar" or p.get("order")=="x":
+                    try:
+                        number(raw)
+                    except ValueError as error:
+                        raise ValueError(location+": expected a finite number. Check units and decimal format") from error
     keys = [p["id"] for p in panels]
     require(keys and len(keys)==len(set(keys)) and all(re.fullmatch("[A-Za-z][A-Za-z0-9_-]*",k) for k in keys), "Invalid panel IDs")
     cols = spec.get("columns", min(2,len(keys)))
@@ -140,6 +225,7 @@ def render(source, spec_file, dest):
                 require(all(fig.bbox.padded(1).contains(*corner) for corner in box.get_points()),"Clipped text")
                 require(not any(box.overlaps(b) for b in boxes),"Text collision: "+text.get_text())
                 boxes.append(box)
+            limits=[[list(ax.get_xlim()),list(ax.get_ylim())] for ax in fig.axes]
             positions=[list(ax.get_position().bounds) for ax in fig.axes]
             fig.set_layout_engine("none")
             for fmt in ("svg","png","pdf"):
@@ -151,7 +237,9 @@ def render(source, spec_file, dest):
     for f,name in [(source,"input.csv"),(spec_file,"spec.json"),(Path(__file__),"panels.py")]:
         (dest/name).write_bytes(f.read_bytes())
     report=dict(source_sha256=digest(source),spec_sha256=digest(spec_file),mapping=mapping,
-                axes=positions,dpi=dpi,colors=palette,exports={k:digest(dest/("figure."+k)) for k in ("svg","png","pdf")})
+                axes=positions,limits=limits,dpi=dpi,colors=palette,exports={k:digest(dest/("figure."+k)) for k in ("svg","png","pdf")})
+    (dest/"provenance.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf8")
+    report["svg_checks"]=verify_svg(dest)
     (dest/"provenance.json").write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf8")
     return report
 

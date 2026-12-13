@@ -1,0 +1,1 @@
+The LED lamp sends light through the filter to the detector.

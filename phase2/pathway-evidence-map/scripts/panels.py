@@ -127,6 +127,7 @@ def n(k, line, s, x, y, w, h=58, p='b', ty='protein', identity=None, fs=20, **ex
         s = change['after']
         names.append(s)
     m['nodes'].append(dict(**record(k, line), display_label=s, labels=names, type=ty, identity=identity or k, **extra))
+    m['nodes'][-1]['fill']=pal[p][0]
     elem(k, x, y, w, h, s, *pal[p], fs, 1, pal[p][1], 0 if ty == 'gene' else 12, dash=p == 'q')
 
 def port(k, side):
@@ -136,12 +137,18 @@ def port(k, side):
 
 def e(k, line, a, b, act, kind='activation', s='B', t='T', via=(), q=False):
     if line:
+        from relations import check_action
+        check_action(kind,act)
+        if kind not in ('activation','inhibition','binding','sequence','transport','release','retention','modification','effect'):
+            raise ValueError('Unknown relation '+kind)
         m['edges'].append(dict(**record(k, line), **{'from': a, 'to': b}, action=act, kind=kind, certainty='proposed' if q else 'supported'))
     p, u, v = port(a, s)
     z, U, V = port(b, t)
     pts = [p, *via, z]
-    col = purple if q else dict(activation=green, inhibition=red, binding=ink, sequence=gray, transport=blue, release=blue, retention=purple, modification=purple)[kind]
-    end = dict(activation='block', inhibition='ERmandOne', binding='none', sequence='open', transport='open', release='block', retention='block', modification='diamond')[kind]
+    if line:
+        m['edges'][-1]['route'] = pts
+    col = purple if q else dict(effect=ink, activation=green, inhibition=red, binding=ink, sequence=gray, transport=blue, release=blue, retention=purple, modification=purple)[kind]
+    end = dict(effect='block', activation='block', inhibition='ERmandOne', binding='none', sequence='open', transport='open', release='block', retention='block', modification='diamond')[kind]
     arrow = 'none' if kind == 'inhibition' else end
     sty = f'edgeStyle=none;rounded=0;strokeColor={col};strokeWidth=3;endArrow={arrow};endSize=12;exitX={u};exitY={v};entryX={U};entryY={V};exitPerimeter=0;entryPerimeter=0;dashed={int(q)};'
     c = et.SubElement(rt, 'mxCell', id=k, parent='1', edge='1', source=a, target=b, style=sty)
@@ -158,6 +165,7 @@ def e(k, line, a, b, act, kind='activation', s='B', t='T', via=(), q=False):
     dx = x - pts[-2][0]
     dy = y - pts[-2][1]
     d = math.hypot(dx, dy)
+    if kind!='binding' and d < 19:raise ValueError('Allow space for marker '+k)
     dx /= d
     dy /= d
     if kind == 'inhibition':
@@ -170,11 +178,11 @@ def e(k, line, a, b, act, kind='activation', s='B', t='T', via=(), q=False):
         return (x - dx * l + dy * r, y - dy * l - dx * r)
     ax.plot(*zip(*pts[:-1], pt(2 if kind != 'binding' else 0, 0)), lw=3, color=col, zorder=3, ls=(0, (4, 3)) if q else '-', gid=k, solid_capstyle='butt')
     if end == 'diamond':
-        ax.add_patch(Polygon([z, pt(9, 6), pt(18, 0), pt(9, -6)], fc=col, zorder=4))
+        ax.add_patch(Polygon([z, pt(9, 6), pt(18, 0), pt(9, -6)], fc=col, zorder=4, gid=k+'-tip'))
     if end == 'block':
-        ax.add_patch(Polygon([z, pt(15, 8), pt(15, -8)], fc=col, zorder=4))
+        ax.add_patch(Polygon([z, pt(15, 8), pt(15, -8)], fc=col, zorder=4, gid=k+'-tip'))
     if end in ['open', 'ERmandOne']:
-        ax.plot(*zip(*([pt(13, 7), z, pt(13, -7)] if end == 'open' else [pt(2, 11), pt(2, -11)])), lw=3.5, color=col, zorder=4)
+        ax.plot(*zip(*([pt(13, 7), z, pt(13, -7)] if end == 'open' else [pt(2, 11), pt(2, -11)])), lw=3.5, color=col, zorder=4, gid=k+'-tip')
 
 def legend(y, items):
     for j, (kind, txt) in enumerate(items):
@@ -207,5 +215,15 @@ def finish(dpi=180):
     plt.close(fig)
     fig.clear()
     et.ElementTree(root).write(out / 'figure.drawio', encoding='utf-8', xml_declaration=True)
+    m['export']['preview_sha256']={ext:hashlib.sha256((out/('figure.'+ext)).read_bytes()).hexdigest()
+                                  for ext in ('png','pdf')}
     for name, data in [('evidence', m), ('layout', geo)]:
         (out / (name + '.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf8')
+    from relations import verify
+    verify(out)
+    if m['edges']:
+        from preflight import inspect
+        report=inspect(out)
+        for key in ('pdf_warnings','unembedded_fonts','check_pdf_text'):
+            if report[key]:
+                print('Review',key,report[key])

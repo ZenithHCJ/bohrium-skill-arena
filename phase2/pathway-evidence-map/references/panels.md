@@ -22,3 +22,13 @@ Synthetic example source.txt contains two lines, “Demo” then “A activates 
 Use a dictionary such as {"cap":"caption.txt","data":"results.txt"} as source. Give every file a unique basename. Instead of a passage index pass p.cite("cap", 3, "exact substring", "panel B") to n, e or swatch. The cite function uses physical lines starting at 1 including the citation. Plain integer indices still count passages after the header in the first file. For a long URL header use a short case ID.
 
 Use finish(dpi=108) for a low-memory preview or an unconstrained large page. Default 180. Choose the requested final DPI explicitly and verify PNG pixel dimensions. Never lower required resolution silently. If memory is limited render each panel in its own process and close earlier previews.
+
+## Relation review
+
+Use kind=effect for a reported directed influence with no known sign. Keep the action in the label and use a separate neutral legend entry. Reserve 19 points or more on the last segment for directed markers. Pass q=True for proposed links.
+
+For new panels.py figures run `python scripts/relations.py folder reviewed-evidence.json` after comparing the ledger with the original material. Omit the second argument for internal checks only. Keep the approved record separate from the generated files. For an authorized update, revise the approved record to describe the new state and keep the previous version.
+
+The native verifier reads layout.json, evidence.json and all four exports. It checks labels, geometry, fill, marker position, bar offsets, route direction and proposed links. The PDF and PNG are checked against entity locations and colors. An exact preview digest also detects changes after export. When a deliberate edit invalidates the digest, review the diff against the request before creating a new approved version. For external vector artwork use the local revision workflow instead.
+
+Use cite() to keep each locator tied to the file and physical line. Run preflight.py with --archive to compare against the archived source files. The line check cannot confirm that a free-text panel reference or scientific interpretation is correct. The action check flags conflicting standalone terms such as "inhibits" paired with an activation arrow. Read compound descriptions and negations in context. Do not infer polarity from an isolated word in a longer sentence.

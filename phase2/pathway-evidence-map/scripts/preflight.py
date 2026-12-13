@@ -1,7 +1,8 @@
-"""Portable preflight for custom multi-panel vector exports. No renderer dependency."""
+"""Inspect vector exports, font resources, previews and optional source mappings."""
 from pathlib import Path
 import json, sys, xml.etree.ElementTree as ET
 import pymupdf
+import re
 from PIL import Image, ImageChops
 
 
@@ -75,8 +76,24 @@ def inspect(root, base=None):
     path = Path(root)
     def load(folder):
         svg = ET.parse(folder/'figure.svg')
+        ids = [e.get('id') for e in svg.iter() if e.get('id')]
+        require(len(ids)==len(set(ids)), 'Duplicate SVG IDs')
+        def scan(e,hidden=False):
+            if e.tag.split('}')[-1] in ('defs','metadata','clipPath','mask','symbol'):
+                return
+            css=re.sub(r'\s+','',e.get('style','')).lower()
+            hidden=hidden or e.get('display')=='none' or e.get('visibility')=='hidden' or bool(
+                re.fullmatch(r'0(?:\.0+)?',e.get('opacity','')) or
+                re.search(r'(?:^|;)(?:display:none|visibility:hidden|opacity:0(?:\.0+)?)(?:;|$)',css))
+            if hidden and e.tag.split('}')[-1] in ('path','text','line','polyline','polygon','use','rect'):
+                raise ValueError('Hidden SVG content. Review layer visibility')
+            for child in e:
+                scan(child,hidden)
+        scan(svg.getroot())
         labels = [''.join(t.itertext()).strip() for t in svg.findall('.//{*}text')]
         cells = ET.parse(folder/'figure.drawio').findall('.//mxCell')
+        require(not any(c.get('visible')=='0' or re.search(r'(?:^|;)opacity=0(?:;|$)',c.get('style',''))
+                        for c in cells),'Hidden draw.io cell. Review layer visibility')
         vertices = {c.get('id') for c in cells if c.get('vertex') == '1'}
         edges = [c for c in cells if c.get('edge') == '1']
         require(any(labels) and vertices and edges, 'Missing live text, vertices or links')
@@ -92,11 +109,22 @@ def inspect(root, base=None):
         page=doc[0]
         page.get_pixmap()
         warnings=page_warnings(page)
+        fonts=sorted({f[3] for f in page.get_fonts() if not doc.extract_font(f[0])[3]})
+        page_width,page_height=page.rect.width,page.rect.height
+        preview=page.get_pixmap(matrix=pymupdf.Matrix(0.5,0.5),alpha=False)
+        thumb=Image.frombytes('RGB',(preview.width,preview.height),preview.samples)
         words=''.join(page.get_text().split())
     with Image.open(path/'figure.png') as im:
         pixels=im.convert('RGB')
         require(im.format=='PNG' and any(a!=b for a,b in pixels.getextrema()), 'Blank or invalid PNG')
-    report=dict(pdf_warnings=warnings,live_labels=len(labels),links=count,size=pixels.size,
+    require(abs(pixels.width*page_height-pixels.height*page_width)<=page_width+page_height,'PDF and PNG aspect ratios differ')
+    from PIL import ImageStat
+    dims=(max(1,thumb.width//5),max(1,thumb.height//5))
+    delta=ImageChops.difference(thumb.resize(dims),pixels.resize(dims))
+    error=max(ImageStat.Stat(delta).mean)
+    if error>5 or max(hi for _,hi in delta.getextrema())>105:
+        warnings.append(['Inspect PDF and PNG mismatch',round(error,3)])
+    report=dict(pdf_warnings=warnings,unembedded_fonts=fonts,live_labels=len(labels),links=count,size=pixels.size,
                 check_pdf_text=[t for t in labels if ''.join(t.split()) not in words])
     if base:
         previous,old,_=load(Path(base))

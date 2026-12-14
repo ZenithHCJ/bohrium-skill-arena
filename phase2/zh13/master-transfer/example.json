@@ -1,0 +1,40 @@
+{
+  "count": 2,
+  "pages": [
+    {
+      "role": "question",
+      "source": "Synthetic example, protocol 1",
+      "title": "Do the sensors agree?",
+      "claim": "The test compares two readings.",
+      "body": [
+        "Both sensors recorded the same test run.",
+        "We compare the reported readings in mV."
+      ],
+      "notes": "Introduce the common test conditions."
+    },
+    {
+      "role": "result",
+      "source": "Synthetic example, table 1, cells A2 and B2",
+      "title": "Sensor B records the higher value",
+      "claim": "B exceeds A in this run.",
+      "body": [
+        "The difference holds for this run only."
+      ],
+      "notes": "A single run cannot establish repeatability.",
+      "chart": {
+        "labels": [
+          "A",
+          "B"
+        ],
+        "unit": "mV",
+        "series": {
+          "Reading": [
+            12,
+            16
+          ]
+        }
+      },
+      "caption": "Table 1   |   Single run"
+    }
+  ]
+}

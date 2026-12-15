@@ -1,0 +1,106 @@
+{
+  "title": "Instrument log review",
+  "display": ["method","output","criterion"],
+  "stages": [
+    {
+      "id": "a",
+      "type": "dataset",
+      "label": "1 Logs",
+      "goal": "Gather",
+      "method": "Collect",
+      "input": "Records",
+      "output": "Logs",
+      "region": "Example section A"
+    },
+    {
+      "id": "b",
+      "type": "step",
+      "label": "2a Units",
+      "goal": "Check units",
+      "method": "Compare units",
+      "input": "Logs",
+      "output": "Unit report",
+      "region": "Example section A"
+    },
+    {
+      "id": "c",
+      "type": "step",
+      "label": "2b Dates",
+      "goal": "Check dates",
+      "method": "Read timestamps",
+      "input": "Logs",
+      "output": "Date report",
+      "region": "Example section A"
+    },
+    {
+      "id": "d",
+      "type": "gate",
+      "label": "3 Both valid?",
+      "goal": "Assess",
+      "method": "Combine reports",
+      "input": "Two reports",
+      "output": "Verdict",
+      "region": "Example section A",
+      "join": "AND",
+      "criterion": "Both checks pass"
+    },
+    {
+      "id": "e",
+      "type": "milestone",
+      "label": "4 Archive",
+      "goal": "Preserve",
+      "method": "Archive",
+      "input": "Valid logs",
+      "output": "Archive",
+      "region": "Example section A"
+    },
+    {
+      "id": "f",
+      "type": "stop",
+      "label": "4 Hold",
+      "goal": "Flag",
+      "method": "Isolate",
+      "input": "Invalid logs",
+      "output": "Held records",
+      "region": "Example section A"
+    }
+  ],
+  "links": [
+    [
+      "a",
+      "b",
+      "nextStep",
+      "Example section A"
+    ],
+    [
+      "a",
+      "c",
+      "nextStep",
+      "Example section A"
+    ],
+    [
+      "b",
+      "d",
+      "nextStep",
+      "Example section A"
+    ],
+    [
+      "c",
+      "d",
+      "nextStep",
+      "Example section A"
+    ],
+    [
+      "d",
+      "e",
+      "accept",
+      "Example section A"
+    ],
+    [
+      "d",
+      "f",
+      "reject",
+      "Example section A"
+    ]
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "mode": "edit",
+  "input": "demo/deck.pptx",
+  "count": 2,
+  "pages": [
+    {
+      "role": "question",
+      "source": "Synthetic example, protocol 1",
+      "claim": "The test compares two readings.",
+      "edits": [
+        {
+          "id": 2,
+          "old": "Do the sensors agree?",
+          "new": "Comparing two sensors"
+        }
+      ]
+    },
+    {
+      "role": "result",
+      "source": "Synthetic example, table 1, cells A2 and B2",
+      "claim": "B exceeds A in this run.",
+      "edits": []
+    }
+  ]
+}

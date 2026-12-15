@@ -1,0 +1,2 @@
+Example section A
+Collect records as logs. In parallel compare units and read timestamps. Combine the unit and date reports. Archive valid logs if both checks pass. Otherwise isolate invalid logs and hold them.

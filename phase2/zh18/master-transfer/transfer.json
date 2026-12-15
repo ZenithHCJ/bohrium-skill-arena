@@ -1,0 +1,19 @@
+{
+  "mode": "adapt",
+  "input": "original.pptx",
+  "template": "target.pptx",
+  "count": 1,
+  "pages": [
+    {
+      "role": "scope",
+      "claim": "Single run",
+      "source": "Synthetic protocol 1",
+      "layout": 1,
+      "slots": {
+        "2": 0,
+        "3": 1
+      },
+      "notes": "Explain the single-run limit."
+    }
+  ]
+}

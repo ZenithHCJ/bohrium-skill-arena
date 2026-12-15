@@ -1,0 +1,11 @@
+! Dual output readout
+@ Demonstration only, input
+src laser 0 1 Source
+lens1 lens 1 1 Collimator
+s splitter 2 1 BS
+@ Demonstration only, outputs
+d1 detector 3 1 Output 1
+d2 detector 2 0 Output 2
+beam src lens1 s d1
+beam s d2
+? The branch is illustrative.

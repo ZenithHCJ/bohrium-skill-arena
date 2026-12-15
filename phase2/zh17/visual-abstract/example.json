@@ -1,0 +1,53 @@
+{
+  "title": "How did the signal change?",
+  "dpi": 192,
+  "question": {
+    "label": "Question",
+    "lines": [
+      "Does the signal shift?"
+    ],
+    "source": "Synthetic example, run 1"
+  },
+  "method": {
+    "label": "Method",
+    "lines": [
+      "Compare three sensors"
+    ],
+    "source": "Synthetic example, run 1"
+  },
+  "result": {
+    "label": "Result",
+    "lines": [
+      "Only sensor B declines"
+    ],
+    "source": "Synthetic example, run 1"
+  },
+  "scope": {
+    "label": "Scope",
+    "lines": [
+      "This comparison covers one test run."
+    ],
+    "source": "Synthetic example, run 1"
+  },
+  "values": {
+    "unit": "mV",
+    "legend": "Change from baseline",
+    "rows": [
+      [
+        "Sensor A",
+        "1.50",
+        "row A"
+      ],
+      [
+        "Sensor B",
+        "-0.75",
+        "row B"
+      ],
+      [
+        "Sensor C",
+        "0",
+        "row C"
+      ]
+    ]
+  }
+}

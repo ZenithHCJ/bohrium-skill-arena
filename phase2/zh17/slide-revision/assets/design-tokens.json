@@ -1,0 +1,73 @@
+{
+  "palette": {
+    "ink": {
+      "hex": "#14334B",
+      "role": "正文与标题"
+    },
+    "teal": {
+      "hex": "#006865",
+      "role": "强调、分隔线、正向读数"
+    },
+    "brick": {
+      "hex": "#B04522",
+      "role": "负向读数、控制/触发"
+    },
+    "blue": {
+      "hex": "#345DAD",
+      "role": "数据/记录"
+    },
+    "purple": {
+      "hex": "#7D4C97",
+      "role": "光路/辅助"
+    },
+    "amber": {
+      "hex": "#926100",
+      "role": "废液/回流"
+    },
+    "muted": {
+      "hex": "#49647A",
+      "role": "次要说明、待验证虚线"
+    },
+    "missing": {
+      "hex": "#E4E9EC",
+      "role": "缺测底，标 NA"
+    },
+    "paper": {
+      "hex": "#FFFFFF",
+      "role": "底色"
+    }
+  },
+  "type_scale_pt": {
+    "title": {
+      "start": 32,
+      "min": 22
+    },
+    "body": {
+      "start": 22,
+      "min": 16
+    },
+    "table_cell": 17,
+    "floor_absolute": 14,
+    "paragraph_space_after": 17
+  },
+  "layout": {
+    "aspect_ratios": [
+      "16:9",
+      "16:10",
+      "4:3"
+    ],
+    "figure_canvas": [
+      1200,
+      675
+    ],
+    "body_width_fraction_with_media": 0.38,
+    "max_body_lines_without_media": 4
+  },
+  "rules": [
+    "同指标同单位共用量程",
+    "缺测标 NA 不画成零",
+    "图等比缩放不拉伸",
+    "文字放不下先缩字号再按行截断，余文进讲者备注",
+    "沿用目标模板主题字体与主题色优先"
+  ]
+}
